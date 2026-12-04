@@ -1,0 +1,17 @@
+{
+  // Type-checking for the Neon backend (functions, schema, configs). The UI has its own tsconfig in ../ui-prototype/.
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": ["neon.ts", "drizzle.config.ts", "db/**/*.ts", "api/**/*.ts", "cron/**/*.ts"]
+}
