@@ -164,6 +164,30 @@ export const outageTags = dev.table(
     ],
 )
 
+// One row per piece of maintenance done on a tag (valve), usually during an outage
+export const tagMaintenanceHistory = dev.table(
+    "tag_maintenance_history",
+    {
+        id: uuid("id").primaryKey().defaultRandom(),
+        tagId: uuid("tag_id").notNull(),
+        // Null for work done outside an outage
+        outageId: uuid("outage_id"),
+        performedOn: date("performed_on").notNull(),
+        notes: text("notes"),
+        createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    },
+    (t) => [
+        foreignKey({ name: "tag_maintenance_tag_id_fkey", columns: [t.tagId], foreignColumns: [tags.id] }),
+        // If an outage is given, the tag must be one that outage covers
+        foreignKey({
+            name: "tag_maintenance_outage_tag_fkey",
+            columns: [t.outageId, t.tagId],
+            foreignColumns: [outageTags.outageId, outageTags.tagId],
+        }),
+        index("tag_maintenance_tag_id_performed_on_idx").on(t.tagId, t.performedOn),
+    ],
+)
+
 export type Contact = typeof contacts.$inferSelect
 export type NewContact = typeof contacts.$inferInsert
 export type Company = typeof companies.$inferSelect
@@ -174,3 +198,5 @@ export type Task = typeof tasks.$inferSelect
 export type NewTask = typeof tasks.$inferInsert
 export type Outage = typeof outages.$inferSelect
 export type NewOutage = typeof outages.$inferInsert
+export type TagMaintenanceHistory = typeof tagMaintenanceHistory.$inferSelect
+export type NewTagMaintenanceHistory = typeof tagMaintenanceHistory.$inferInsert
