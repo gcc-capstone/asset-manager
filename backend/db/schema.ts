@@ -3,7 +3,7 @@
  * See README.md for commands to update/reset the database.
  */
 
-import { check, date, foreignKey, index, pgSchema, primaryKey, smallint, text, timestamp, unique, uuid }
+import { check, date, foreignKey, index, pgSchema, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid }
     from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
@@ -90,7 +90,7 @@ export const units = dev.table(
         name: text("name").notNull(),
     },
     (t) => [
-        unique("units_plant_id_name_key").on(t.plantId, t.name),
+        uniqueIndex("units_plant_id_name_key").on(t.plantId, t.name),
         foreignKey({ name: "units_plant_id_fkey", columns: [t.plantId], foreignColumns: [plants.id] }),
     ],
 )
@@ -121,7 +121,7 @@ export const tags = dev.table(
         maintenanceCycle: text("maintenance_cycle"),
     },
     (t) => [
-        unique("tags_unit_id_tag_number_key").on(t.unitId, t.tagNumber),
+        uniqueIndex("tags_unit_id_tag_number_key").on(t.unitId, t.tagNumber),
         foreignKey({ name: "tags_tad_id_fkey", columns: [t.tadId], foreignColumns: [tads.id] }),
         foreignKey({ name: "tags_unit_id_fkey", columns: [t.unitId], foreignColumns: [units.id] }),
     ],
@@ -169,9 +169,9 @@ export const tagMaintenanceHistory = dev.table(
     "tag_maintenance_history",
     {
         id: uuid("id").primaryKey().defaultRandom(),
-        tagId: uuid("tag_id").notNull(),
         // Null for work done outside an outage
         outageId: uuid("outage_id"),
+        tagId: uuid("tag_id").notNull(),
         performedOn: date("performed_on").notNull(),
         notes: text("notes"),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
