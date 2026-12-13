@@ -172,3 +172,5 @@ export type Account = typeof accounts.$inferSelect
 export type NewAccount = typeof accounts.$inferInsert
 export type Task = typeof tasks.$inferSelect
 export type NewTask = typeof tasks.$inferInsert
+export type Outage = typeof outages.$inferSelect
+export type NewOutage = typeof outages.$inferInsert
