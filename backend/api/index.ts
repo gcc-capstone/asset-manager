@@ -15,6 +15,7 @@ import { parseEnv } from "@neon/env";
 import { attachDatabasePool } from "@neon/functions";
 import config from "../neon";
 import { contacts } from "../db/schema";
+import { outageRoutes } from "./outages";
 
 const env = parseEnv(config, "api");
 
@@ -40,7 +41,7 @@ async function requireApiKey(ctx: Context, next: Next) {
             provided.byteLength === expectedKey.byteLength &&
             timingSafeEqual(provided, expectedKey)
         ) {
-            await next();
+            return next();
         }
     }
     return ctx.json({ error: "Unauthorized" }, 401);
@@ -85,6 +86,13 @@ app.post("/contacts", async (ctx) => {
         .returning();
     return ctx.json(row, 201);
 });
+
+// Outage endpoints
+app.use("/outages", requireApiKey);
+app.use("/outages/*", requireApiKey);
+app.use("/units", requireApiKey);
+app.use("/units/*", requireApiKey);
+app.route("/", outageRoutes(db));
 
 app.notFound((ctx) => ctx.json({ error: "Not found" }, 404));
 app.onError((err, ctx) => {
