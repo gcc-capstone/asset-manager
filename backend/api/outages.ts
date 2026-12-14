@@ -12,12 +12,72 @@
 import { Hono } from "hono"
 import { and, asc, eq, inArray, type SQL } from "drizzle-orm"
 import type { NodePgDatabase } from "drizzle-orm/node-postgres"
-import { outageTags, outages, plants, tags, units } from "../db/schema"
+import { outageTags, outageTypes, outages, plants, tags, units } from "../db/schema"
 
 type Db = NodePgDatabase
 type FieldErrors = Record<string, string[]>
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+
+/** True for a real calendar date written as YYYY-MM-DD (rejects 2027-02-30) */
+function isIsoDate(value: unknown): value is string {
+    if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const date = new Date(`${value}T00:00:00Z`)
+    return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
+}
+
+/** Checks the request body. Returns the cleaned input or the errors by field. */
+function validateCreateOutage(body: unknown) {
+    const fields: FieldErrors = {}
+    const add = (field: string, message: string) => (fields[field] ??= []).push(message)
+    const b = (typeof body === "object" && body !== null ? body : {}) as Record<string, unknown>
+
+    if (typeof b.unitId !== "string" || !UUID.test(b.unitId)) add("unitId", "Pick a unit")
+
+    const startOk = isIsoDate(b.startDate)
+    const endOk = isIsoDate(b.endDate)
+    if (!startOk) add("startDate", "Start date must be a real date (YYYY-MM-DD)")
+    if (!endOk) add("endDate", "End date must be a real date (YYYY-MM-DD)")
+    if (startOk && endOk && (b.endDate as string) < (b.startDate as string)) {
+        add("endDate", "End date must be on or after the start date")
+    }
+
+    if (typeof b.type !== "string" || !(outageTypes as readonly string[]).includes(b.type)) {
+        add("type", "Type must be Major or Minor")
+    }
+
+    const description = typeof b.description === "string" ? b.description.trim() : ""
+    if (!description) add("description", "Add a description")
+    else if (description.length > 2000) add("description", "Keep the description under 2000 characters")
+
+    let tagIds: string[] = []
+    if (!Array.isArray(b.tagIds) || b.tagIds.length === 0) add("tagIds", "Select at least one tag")
+    else if (!b.tagIds.every(id => typeof id === "string" && UUID.test(id))) add("tagIds", "Tag ids must be UUIDs")
+    else tagIds = [...new Set(b.tagIds as string[])]
+
+    let flag: string | null = null
+    if (b.flag !== undefined && b.flag !== null) {
+        if (typeof b.flag !== "string") add("flag", "Flag must be text")
+        else if (b.flag.trim().length > 60) add("flag", "Keep the flag under 60 characters")
+        else flag = b.flag.trim() || null
+    }
+
+    if (Object.keys(fields).length) return { ok: false as const, fields }
+    return {
+        ok: true as const,
+        value: {
+            unitId: b.unitId as string,
+            startDate: b.startDate as string,
+            endDate: b.endDate as string,
+            type: b.type as (typeof outageTypes)[number],
+            description,
+            tagIds,
+            flag,
+        },
+    }
+}
+
 
 /** Outages matching the filters, with their unit, plant and covered tags, earliest first */
 async function findOutages(db: Db, filter: { id?: string, unitId?: string, tagId?: string }) {
@@ -59,7 +119,7 @@ async function findOutages(db: Db, filter: { id?: string, unitId?: string, tagId
 export function outageRoutes(db: Db) {
     const app = new Hono()
 
-        // SCRUM-8: list, filtered by unit and/or tag
+        // list, filtered by unit and/or tag
     app.get("/outages", async (ctx) => {
         const unitId = ctx.req.query("unitId")
         const tagId = ctx.req.query("tagId")
@@ -77,7 +137,6 @@ export function outageRoutes(db: Db) {
         return outage ? ctx.json(outage) : ctx.json({ error: "Not found" }, 404)
     })
 
-    // For Wyn's form: pick a unit, then pick tags on it
     app.get("/units", async (ctx) => ctx.json(await db
         .select({ id: units.id, name: units.name, plantId: plants.id, plantName: plants.name })
         .from(units).innerJoin(plants, eq(plants.id, units.plantId))
