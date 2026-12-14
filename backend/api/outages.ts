@@ -1,0 +1,96 @@
+/**
+ *
+ *   POST /outages                  body: { unitId, startDate, endDate, type, description, tagIds, flag? }
+ *   GET  /outages                  every outage
+ *   GET  /outages?unitId=<uuid>    outages on one unit
+ *   GET  /outages?tagId=<uuid>     outages that cover one tag (filters can be combined)
+ *   GET  /outages/:id              one outage
+ *   GET  /units                    units with their plant (for the form's unit picker)
+ *   GET  /units/:unitId/tags       tags on a unit (for the form's tag picker)
+ *
+ */
+import { Hono } from "hono"
+import { and, asc, eq, inArray, type SQL } from "drizzle-orm"
+import type { NodePgDatabase } from "drizzle-orm/node-postgres"
+import { outageTags, outages, plants, tags, units } from "../db/schema"
+
+type Db = NodePgDatabase
+type FieldErrors = Record<string, string[]>
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+/** Outages matching the filters, with their unit, plant and covered tags, earliest first */
+async function findOutages(db: Db, filter: { id?: string, unitId?: string, tagId?: string }) {
+    const conditions: SQL[] = []
+    if (filter.id) conditions.push(eq(outages.id, filter.id))
+    if (filter.unitId) conditions.push(eq(outages.unitId, filter.unitId))
+    if (filter.tagId) {
+        conditions.push(inArray(outages.id,
+            db.select({ id: outageTags.outageId }).from(outageTags).where(eq(outageTags.tagId, filter.tagId))))
+    }
+
+    const rows = await db
+        .select({
+            id: outages.id, unitId: outages.unitId, unitName: units.name,
+            plantId: plants.id, plantName: plants.name,
+            startDate: outages.startDate, endDate: outages.endDate,
+            type: outages.type, description: outages.description, flag: outages.flag,
+        })
+        .from(outages)
+        .innerJoin(units, eq(units.id, outages.unitId))
+        .innerJoin(plants, eq(plants.id, units.plantId))
+        .where(conditions.length ? and(...conditions) : undefined)
+        .orderBy(asc(outages.startDate), asc(outages.id))
+    if (rows.length === 0) return []
+
+    // Covered tags for all of these outages in one query
+    const tagRows = await db
+        .select({ outageId: outageTags.outageId, id: tags.id, tagNumber: tags.tagNumber })
+        .from(outageTags)
+        .innerJoin(tags, eq(tags.id, outageTags.tagId))
+        .where(inArray(outageTags.outageId, rows.map(r => r.id)))
+        .orderBy(asc(tags.tagNumber))
+    const byOutage = new Map<string, { id: string, tagNumber: string }[]>()
+    for (const t of tagRows) byOutage.set(t.outageId, [...(byOutage.get(t.outageId) ?? []), { id: t.id, tagNumber: t.tagNumber }])
+
+    return rows.map(r => ({ ...r, tags: byOutage.get(r.id) ?? [] }))
+}
+
+export function outageRoutes(db: Db) {
+    const app = new Hono()
+
+        // SCRUM-8: list, filtered by unit and/or tag
+    app.get("/outages", async (ctx) => {
+        const unitId = ctx.req.query("unitId")
+        const tagId = ctx.req.query("tagId")
+        const fields: FieldErrors = {}
+        if (unitId !== undefined && !UUID.test(unitId)) fields.unitId = ["unitId must be a UUID"]
+        if (tagId !== undefined && !UUID.test(tagId)) fields.tagId = ["tagId must be a UUID"]
+        if (Object.keys(fields).length) return ctx.json({ error: "Invalid filter", fields }, 400)
+        return ctx.json(await findOutages(db, { unitId, tagId }))
+    })
+
+    app.get("/outages/:id", async (ctx) => {
+        const id = ctx.req.param("id")
+        if (!UUID.test(id)) return ctx.json({ error: "Not found" }, 404)
+        const [outage] = await findOutages(db, { id })
+        return outage ? ctx.json(outage) : ctx.json({ error: "Not found" }, 404)
+    })
+
+    // For Wyn's form: pick a unit, then pick tags on it
+    app.get("/units", async (ctx) => ctx.json(await db
+        .select({ id: units.id, name: units.name, plantId: plants.id, plantName: plants.name })
+        .from(units).innerJoin(plants, eq(plants.id, units.plantId))
+        .orderBy(asc(plants.name), asc(units.name))))
+
+    app.get("/units/:unitId/tags", async (ctx) => {
+        const unitId = ctx.req.param("unitId")
+        if (!UUID.test(unitId)) return ctx.json({ error: "Not found" }, 404)
+        const [unit] = await db.select({ id: units.id }).from(units).where(eq(units.id, unitId))
+        if (!unit) return ctx.json({ error: "Not found" }, 404)
+        return ctx.json(await db.select({ id: tags.id, tagNumber: tags.tagNumber, tadId: tags.tadId })
+            .from(tags).where(eq(tags.unitId, unitId)).orderBy(asc(tags.tagNumber)))
+    })
+
+    return app
+}
