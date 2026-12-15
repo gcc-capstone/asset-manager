@@ -68,6 +68,8 @@ Cron schedules run in UTC, so the trigger fires at 04:00 and 05:00 UTC and the j
 
 New outages get `is_task_created = false` and their unit's `plant_id` when they are created through `POST /outages` (`api/outages.ts`), so the frontend's Add outage form doesn't send either field.
 
+**Each new outage also starts the job right away.** After `POST /outages` saves an outage, the API calls the job's `POST /run` (`api/outage-task-job.ts`), so a new outage that starts within a year gets its task within seconds instead of at midnight. The call runs in the background after the response is sent, so it never slows down or fails outage creation. If it fails, the API logs `outage task job: ...` and the nightly run creates the task instead.
+
 * **View its logs:**
     ```bash
     npx neon@latest logs query --source function --since 1h
