@@ -38,7 +38,7 @@
   font: inherit;
 }
 
-.task-list button {
+.task-list .task-link {
   border: 0;
   padding: 0;
   color: inherit;
@@ -48,8 +48,14 @@
   cursor: pointer;
 }
 
-.task-list button:hover {
+.task-list .task-link:hover {
   color: var(--accent);
+}
+
+.task-list li > button:not(.task-link) {
+  margin-left: 12px;
+  padding: 4px 8px;
+  cursor: pointer;
 }
 
 .task-calendar {

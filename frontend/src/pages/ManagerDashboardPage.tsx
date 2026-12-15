@@ -21,10 +21,18 @@ export default function ManagerDashboardPage() {
         return response.json();
       })
       .then(setTasks)
-      .catch((requestError: Error) => setError(requestError.message));
+      //checks if the fetch from the db succeded. If you need to do debugging 
+      //    use .catch((requestError: Error) => setError(requestError.message)); instead becasue 
+      //    it gives a more helpful error message.
+      .catch(() => setError("Failed to load task data"));
   }, []);
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+  const completeTask = (taskId: string) => {
+    setTasks((currentTasks) => currentTasks.map((task) => (
+      task.id === taskId ? { ...task, isCompleted: 1 } : task
+    )));
+  };
   const today = new Date().toISOString().slice(0, 10);
   const visibleTasks = tasks
     .filter((task) => {
@@ -58,9 +66,14 @@ export default function ManagerDashboardPage() {
               <ul>
                 {visibleTasks.map((task) => (
                   <li key={task.id}>
-                    <button type="button" onClick={() => setSelectedTaskId(task.id)}>
+                    <button className="task-link" type="button" onClick={() => setSelectedTaskId(task.id)}>
                       <strong>{task.title}</strong> — {task.plantName} — due {task.dueDate}
                     </button>
+                    {!task.isCompleted && (
+                      <button type="button" onClick={() => completeTask(task.id)}>
+                        Complete
+                      </button>
+                    )}
                   </li>
                 ))}
               </ul>
