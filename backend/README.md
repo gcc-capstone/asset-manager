@@ -60,13 +60,15 @@ npx neon@latest logs query --source function --since 1h
 
 The `outagetasks` function runs every night at midnight US Eastern time. It works on `dev.outages` and `dev.tasks` (defined in `db/schema.ts`).
 
-For each outage where `is_task_created` is false and `start_date` is after today but no more than a year away, it creates a "Prepare for outage" task due 7 days before the outage, and sets `is_task_created` to true. Both changes happen in one transaction, so running the job more than once never creates a second task for the same outage.
+For each outage where `is_task_created` is false and `start_date` is after today but no more than a year away, it creates a "Prepare for outage on <start date>" task (for example "Prepare for outage on 2027-03-15") due 7 days before the outage, and sets `is_task_created` to true. Both changes happen in one transaction, so running the job more than once never creates a second task for the same outage.
 
 Cron schedules run in UTC, so the trigger fires at 04:00 and 05:00 UTC and the job only acts on the run that is midnight in New York. On branches whose tables are missing `dev.outages.is_task_created` it logs "tables not found" and does nothing.
 
 **It runs on production.** The `outage-tasks-midnight` trigger is declared with `enabled: true` in `neon.ts`, so it is created and switched on by the normal production deploy (`npx neon@latest deploy --env .env.local`), and by deploys to any other branch.
 
 New outages get `is_task_created = false` and their unit's `plant_id` when they are created through `POST /outages` (`api/outages.ts`), so the frontend's Add outage form doesn't send either field.
+
+**Each new outage also starts the job right away.** After `POST /outages` saves an outage, the API calls the job's `POST /run` (`api/outage-task-job.ts`), so a new outage that starts within a year gets its task within seconds instead of at midnight. The call runs in the background after the response is sent, so it never slows down or fails outage creation. If it fails, the API logs `outage task job: ...` and the nightly run creates the task instead.
 
 * **View its logs:**
     ```bash
