@@ -14,12 +14,12 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       proxy: {
-        // Forward /api/* to the backend API and add the API key
+        // Forward /api/* to the backend API and add the API key. The defaults match a locally run API.
         '/api': {
           target: env.API_URL || 'http://localhost:8787',
           changeOrigin: true,
           rewrite: path => path.replace(/^\/api/, ''),
-          headers: { Authorization: `Bearer ${env.API_KEY ?? ''}` },
+          headers: { Authorization: `Bearer ${env.API_KEY || 'test-local-key'}` },
         },
       },
     },
