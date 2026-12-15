@@ -13,5 +13,5 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["neon.ts", "drizzle.config.ts", "db/**/*.ts", "api/**/*.ts", "cron/**/*.ts"]
+  "include": ["neon.ts", "drizzle.config.ts", "drizzle.task-outage.config.ts", "db/**/*.ts", "api/**/*.ts", "cron/**/*.ts"]
 }
