@@ -12,6 +12,7 @@ import { sql } from "drizzle-orm";
 import { parseEnv } from "@neon/env";
 import config from "../neon";
 import { contacts } from "../db/schema";
+import { outageRoutes } from "./outages";
 import { db } from "../db";
 import tasks from "./tasks";
 
@@ -34,7 +35,7 @@ async function requireApiKey(ctx: Context, next: Next) {
             provided.byteLength === expectedKey.byteLength &&
             timingSafeEqual(provided, expectedKey)
         ) {
-            await next();
+            return next();
         }
     }
     return ctx.json({ error: "Unauthorized" }, 401);
@@ -80,6 +81,14 @@ app.post("/contacts", async (ctx) => {
     return ctx.json(row, 201);
 });
 
+// Outage endpoints
+app.use("/outages", requireApiKey);
+app.use("/outages/*", requireApiKey);
+app.use("/units", requireApiKey);
+app.use("/units/*", requireApiKey);
+app.route("/", outageRoutes(db));
+
+// Task endpoints
 app.route("/", tasks);
 
 app.notFound((ctx) => ctx.json({ error: "Not found" }, 404));
