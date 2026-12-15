@@ -1,0 +1,160 @@
+/* Outage page, matching the look of ui-prototype. Everything is scoped to .outage-page. */
+
+.outage-page {
+  --blue: light-dark(#0054a4, #4a9eea);
+  --green: #70be44;
+  --page: light-dark(#f4f6f8, #1a1d21);
+  --card: light-dark(#ffffff, #23272c);
+  --ink: light-dark(#14212e, #e6ebf0);
+  --muted: light-dark(#5b6875, #9aa6b2);
+  --line: light-dark(#dde3ea, #333a42);
+
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 32px 24px;
+  text-align: left;
+  font-size: 16px;
+  letter-spacing: normal;
+  background: var(--page);
+  color: var(--ink);
+}
+
+.outage-page :is(h1, h2, h3) {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.outage-page h1 { font-size: 24px; }
+.outage-page h2 { font-size: 20px; color: var(--blue); }
+.outage-page h3 { font-size: 18px; }
+
+.outage-page .outage-muted { font-size: 14px; font-weight: 400; color: var(--muted); }
+.outage-error { font-size: 14px; color: #ef4444; }
+.outage-notice { font-size: 14px; font-weight: 600; color: var(--green); }
+
+.outage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.outage-empty {
+  padding: 32px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Cards */
+
+.outage-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+}
+
+.outage-description { white-space: pre-line; overflow-wrap: anywhere; }
+
+.outage-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.outage-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.outage-flag { border-color: #f59e0b; }
+.outage-dot { width: 8px; height: 8px; border-radius: 50%; }
+.outage-dot.major { background: #ef4444; }
+.outage-dot.minor { background: #fbbf24; }
+
+/* Controls */
+
+.outage-page :is(select, textarea, input[type="date"]) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.outage-page textarea { resize: vertical; }
+
+.outage-filter { width: min(320px, 100%); font-size: 14px; color: var(--muted); }
+
+.outage-button {
+  padding: 8px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.outage-button.primary { border-color: var(--blue); background: var(--blue); color: light-dark(#ffffff, #0c0c0c); }
+.outage-button.primary:hover:enabled { border-color: var(--green); background: var(--green); }
+.outage-button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Add outage popup */
+
+.outage-modal {
+  width: min(56rem, calc(100vw - 2rem));
+  max-height: 90vh;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+
+.outage-modal::backdrop { background: rgb(0 0 0 / 60%); }
+.outage-modal header { padding: 16px 20px; border-bottom: 1px solid var(--line); }
+
+.outage-modal footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.outage-modal .outage-error { margin-right: auto; }
+
+.outage-close { border: none; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; }
+
+.outage-fields { display: flex; flex-direction: column; gap: 16px; padding: 16px 20px; }
+.outage-fields > label, .outage-dates label, .outage-fields legend { font-size: 14px; color: var(--muted); }
+.outage-fields fieldset { min-width: 0; margin: 0; padding: 0; border: none; }
+.outage-fields legend { padding: 0; margin-bottom: 4px; }
+
+.outage-dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+
+.outage-types { display: flex; gap: 20px; }
+
+.outage-tags { border: 1px solid var(--line); border-radius: 8px; max-height: 288px; overflow-y: auto; }
+.outage-tags > * { padding: 8px 12px; }
+.outage-tags > * + * { border-top: 1px solid var(--line); }
+.outage-tags label { display: block; }
