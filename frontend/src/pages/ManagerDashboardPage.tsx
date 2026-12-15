@@ -51,7 +51,7 @@ export default function ManagerDashboardPage() {
                 <option value="all">All tasks</option>
                 <option value="active">Active</option>
                 <option value="completed">Completed</option>
-                <option value="overdue">Overdue and active</option>
+                <option value="overdue">Overdue</option>
               </select>
             </label>
             {error ? <p>{error}</p> : (
