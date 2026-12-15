@@ -8,13 +8,13 @@
  */
 import { timingSafeEqual } from "node:crypto";
 import { Hono, type MiddlewareHandler, type Context, type Next } from "hono";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { parseEnv } from "@neon/env";
 import { attachDatabasePool } from "@neon/functions";
 import config from "../neon";
-import { contacts } from "../db/schema";
+import { contacts, tasks } from "../db/schema";
 
 const env = parseEnv(config, "api");
 
@@ -40,7 +40,7 @@ async function requireApiKey(ctx: Context, next: Next) {
             provided.byteLength === expectedKey.byteLength &&
             timingSafeEqual(provided, expectedKey)
         ) {
-            await next();
+            return await next();
         }
     }
     return ctx.json({ error: "Unauthorized" }, 401);
@@ -84,6 +84,25 @@ app.post("/contacts", async (ctx) => {
         })
         .returning();
     return ctx.json(row, 201);
+});
+
+app.use("/tasks", requireApiKey);
+app.use("/tasks/*", requireApiKey);
+
+app.patch("/tasks/:id", async (ctx) => {
+    const id = ctx.req.param("id");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
+        return ctx.json({ error: "task id must be a valid UUID" }, 400);
+    }
+
+    const [task] = await db
+        .update(tasks)
+        .set({ isCompleted: 1 })
+        .where(eq(tasks.id, id))
+        .returning();
+
+    if (!task) return ctx.json({ error: "task not found" }, 404);
+    return ctx.json(task);
 });
 
 app.notFound((ctx) => ctx.json({ error: "Not found" }, 404));
