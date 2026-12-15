@@ -1,0 +1,42 @@
+.manager-dashboard {
+  padding: 24px;
+  text-align: left;
+}
+
+.manager-dashboard h1 {
+  text-align: center;
+}
+
+.manager-dashboard-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 1.4fr);
+  gap: 32px;
+}
+
+.task-list,
+.task-calendar {
+  min-width: 0;
+}
+
+.task-list ul {
+  padding-left: 24px;
+}
+
+.task-list li {
+  margin-bottom: 12px;
+}
+
+.task-calendar {
+  min-height: 500px;
+}
+
+.completed-task {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+@media (max-width: 900px) {
+  .manager-dashboard-content {
+    grid-template-columns: 1fr;
+  }
+}
