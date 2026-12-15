@@ -5,7 +5,8 @@
  * For every outage in dev.outages that
  *   - has is_task_created = false,
  *   - and starts after today (Eastern date) and no more than one year from today,
- * it creates a "Prepare for outage" task in dev.tasks, due 7 days before the outage starts, and sets is_task_created = true.
+ * it creates a "Prepare for outage on <start date>" task in dev.tasks, due 7 days before the outage starts,
+ * and sets is_task_created = true.
  * Both happen in one transaction, so an outage is never marked without its task (or vice versa).
  * The tables are defined in db/schema.ts.
  *
@@ -27,7 +28,8 @@ import { attachDatabasePool } from "@neon/functions"
 import { Pool } from "pg"
 
 const TIME_ZONE = "America/New_York"
-const TASK_TITLE = "Prepare for outage"
+// Each task is titled "Prepare for outage on <start date>", e.g. "Prepare for outage on 2027-03-15"
+const TASK_TITLE_PREFIX = "Prepare for outage on"
 const DAYS_BEFORE_OUTAGE = 7
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 })
@@ -58,7 +60,7 @@ async function createOutageTasks(today: string): Promise<{ taskId: string, outag
          For every outage in dev.outages that
           has is_task_created = false,
           and starts after today (Eastern date) and no more than one year from today,
-          it creates a "Prepare for outage" task due 7 days before the outage starts and sets is_task_created = true.
+          it creates a "Prepare for outage on <start date>" task due 7 days before the outage starts and sets is_task_created = true.
          Both happen in one transaction, so an outage is never marked without its task (or vice versa).
          New tasks are open (is_completed = 0).
         */
@@ -79,10 +81,10 @@ async function createOutageTasks(today: string): Promise<{ taskId: string, outag
                  RETURNING o.id, o.start_date
              )
              INSERT INTO dev.tasks (outage_id, title, is_completed, due_date)
-             SELECT id, $2, 0, start_date - $3::int
+             SELECT id, $2 || ' ' || to_char(start_date, 'YYYY-MM-DD'), 0, start_date - $3::int
              FROM marked
              RETURNING id AS task_id, outage_id`,
-            [today, TASK_TITLE, DAYS_BEFORE_OUTAGE],
+            [today, TASK_TITLE_PREFIX, DAYS_BEFORE_OUTAGE],
         )
 
         /*

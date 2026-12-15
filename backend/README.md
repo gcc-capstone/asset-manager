@@ -60,7 +60,7 @@ npx neon@latest logs query --source function --since 1h
 
 The `outagetasks` function runs every night at midnight US Eastern time. It works on `dev.outages` and `dev.tasks` (defined in `db/schema.ts`).
 
-For each outage where `is_task_created` is false and `start_date` is after today but no more than a year away, it creates a "Prepare for outage" task due 7 days before the outage, and sets `is_task_created` to true. Both changes happen in one transaction, so running the job more than once never creates a second task for the same outage.
+For each outage where `is_task_created` is false and `start_date` is after today but no more than a year away, it creates a "Prepare for outage on <start date>" task (for example "Prepare for outage on 2027-03-15") due 7 days before the outage, and sets `is_task_created` to true. Both changes happen in one transaction, so running the job more than once never creates a second task for the same outage.
 
 Cron schedules run in UTC, so the trigger fires at 04:00 and 05:00 UTC and the job only acts on the run that is midnight in New York. On branches whose tables are missing `dev.outages.is_task_created` it logs "tables not found" and does nothing.
 
