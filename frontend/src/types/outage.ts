@@ -20,20 +20,21 @@ export type Unit = {
 /** One installed valve on a unit */
 export type Tag = {
     id: string
-    unitId: string
     tagNumber: string
 }
 
-/** A saved outage, with the tags it covers */
+/** A saved outage, with its unit, plant and the tags it covers (shape returned by GET /outages) */
 export type Outage = {
     id: string
     unitId: string
+    unitName: string
+    plantId: string
+    plantName: string
     startDate: string
     endDate: string
     type: OutageType
     description: string
     flag: string | null
-    createdAt: string
     tags: Tag[]
 }
 

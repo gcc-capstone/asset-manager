@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { FLAG_EDITING_ENABLED } from "../../api/outages"
 import type { Outage, Unit } from "../../types/outage"
 import FlagDialog from "./FlagDialog"
 import { durationDays, formatDate, outageStatus, unitLabel } from "./outageUtils"
@@ -44,7 +45,9 @@ export default function OutageDetails({ outage, unit, onChangeFlag }: {
                 <dd>
                     {outage.flag ?? "None"}
                     {" "}
-                    <button type="button" onClick={() => setFlagging(true)}>{outage.flag ? "Edit flag" : "Add flag"}</button>
+                    {FLAG_EDITING_ENABLED
+                        ? <button type="button" onClick={() => setFlagging(true)}>{outage.flag ? "Edit flag" : "Add flag"}</button>
+                        : <><br /><small>Flags can be set when adding an outage. Editing them isn't available yet.</small></>}
                 </dd>
 
                 <dt>Description</dt>
