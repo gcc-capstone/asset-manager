@@ -4,10 +4,13 @@ import TaskDetails from "../components/TaskDetails";
 import type { Task } from "../types/Task";
 import "./ManagerDashboardPage.css";
 
+type TaskFilter = "all" | "active" | "completed" | "overdue";
+
 export default function ManagerDashboardPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
 
   useEffect(() => {
     fetch(`${import.meta.env.VITE_API_URL}/tasks`, {
@@ -22,6 +25,18 @@ export default function ManagerDashboardPage() {
   }, []);
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
+  const today = new Date().toISOString().slice(0, 10);
+  const visibleTasks = tasks
+    .filter((task) => {
+      const completed = task.isCompleted === 1;
+      const overdue = !completed && task.dueDate < today;
+
+      if (taskFilter === "completed") return completed;
+      if (taskFilter === "overdue") return overdue;
+      if (taskFilter === "active") return !completed;
+      return true;
+    })
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 
   return (
     <main className="manager-dashboard">
@@ -30,9 +45,18 @@ export default function ManagerDashboardPage() {
         <div className="manager-dashboard-content">
           <section className="task-list">
             <h2>Task list</h2>
+            <label>
+              Show:
+              <select value={taskFilter} onChange={(event) => setTaskFilter(event.target.value as TaskFilter)}>
+                <option value="all">All tasks</option>
+                <option value="active">Active</option>
+                <option value="completed">Completed</option>
+                <option value="overdue">Overdue and active</option>
+              </select>
+            </label>
             {error ? <p>{error}</p> : (
               <ul>
-                {tasks.map((task) => (
+                {visibleTasks.map((task) => (
                   <li key={task.id}>
                     <button type="button" onClick={() => setSelectedTaskId(task.id)}>
                       <strong>{task.title}</strong> — {task.plantName} — due {task.dueDate}

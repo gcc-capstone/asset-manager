@@ -26,6 +26,18 @@
   margin-bottom: 12px;
 }
 
+.task-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.task-list select {
+  padding: 6px;
+  font: inherit;
+}
+
 .task-list button {
   border: 0;
   padding: 0;
