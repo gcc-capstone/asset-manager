@@ -63,4 +63,20 @@ app.post('/tasks', async (c) => {
     return c.json(created, 201);
 });
 
+// Mark a task completed through /tasks/:id
+app.patch('/tasks/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!UUID_RE.test(id)) {
+        return c.json({ error: 'Invalid task id' }, 400);
+    }
+
+    const [updated] = await db.update(tasks)
+        .set({ isCompleted: 1 })
+        .where(eq(tasks.id, id))
+        .returning();
+
+    if (!updated) return c.json({ error: 'Task not found' }, 404);
+    return c.json(updated);
+});
+
 export default app;
