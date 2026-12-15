@@ -1,25 +1,29 @@
 import { useEffect, useState } from "react";
 import TaskCalendar from "../components/TaskCalendar";
+import TaskCreationForm from "../components/TaskCreationForm";
 import TaskDetails from "../components/TaskDetails";
 import type { Task } from "../types/Task";
 import "./ManagerDashboardPage.css";
 
 type TaskFilter = "all" | "active" | "completed" | "overdue";
 
+const loadTasks = () => fetch(`${import.meta.env.VITE_API_URL}/tasks`, {
+  headers: { Authorization: `Bearer ${import.meta.env.VITE_API_KEY}` },
+})
+  .then((response) => {
+    if (!response.ok) throw new Error();
+    return response.json() as Promise<Task[]>;
+  });
+
 export default function ManagerDashboardPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [error, setError] = useState("");
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [taskFilter, setTaskFilter] = useState<TaskFilter>("all");
+  const [showTaskForm, setShowTaskForm] = useState(false);
 
   useEffect(() => {
-    fetch(`${import.meta.env.VITE_API_URL}/tasks`, {
-      headers: { Authorization: `Bearer ${import.meta.env.VITE_API_KEY}` },
-    })
-      .then((response) => {
-        if (!response.ok) throw new Error("Failed to load tasks");
-        return response.json();
-      })
+    loadTasks()
       .then(setTasks)
       .catch(() => setError("Failed to load task data"));
   }, []);
@@ -56,7 +60,10 @@ export default function ManagerDashboardPage() {
       {selectedTask ? <TaskDetails task={selectedTask} onBack={() => setSelectedTaskId(null)} /> : (
         <div className="manager-dashboard-content">
           <section className="task-list">
-            <h2>Task list</h2>
+            <div className="task-list-header">
+              <h2>Task list</h2>
+              <button type="button" onClick={() => setShowTaskForm(true)}>Add task</button>
+            </div>
             <label>
               Show:
               <select value={taskFilter} onChange={(event) => setTaskFilter(event.target.value as TaskFilter)}>
@@ -71,7 +78,7 @@ export default function ManagerDashboardPage() {
                 {visibleTasks.map((task) => (
                   <li key={task.id}>
                     <button className="task-link" type="button" onClick={() => setSelectedTaskId(task.id)}>
-                      <strong>{task.title}</strong> — {task.plantName} — due {task.dueDate}
+                      <strong>{task.title}</strong> — {task.plantName ?? "—"} — due {task.dueDate}
                     </button>
                     {!task.isCompleted && (
                       <button type="button" onClick={() => completeTask(task.id)}>
@@ -88,6 +95,28 @@ export default function ManagerDashboardPage() {
             <TaskCalendar tasks={tasks} onTaskClick={setSelectedTaskId} />
           </section>
         </div>
+      )}
+      {showTaskForm && (
+        <TaskCreationForm
+          onClose={() => setShowTaskForm(false)}
+          onCreate={async (task) => {
+            try {
+              const response = await fetch(`${import.meta.env.VITE_API_URL}/tasks`, {
+                method: "POST",
+                headers: {
+                  Authorization: `Bearer ${import.meta.env.VITE_API_KEY}`,
+                  "Content-Type": "application/json",
+                },
+                body: JSON.stringify(task),
+              });
+              if (!response.ok) throw new Error();
+              setTasks(await loadTasks());
+              setShowTaskForm(false);
+            } catch {
+              setError("Failed to create task");
+            }
+          }}
+        />
       )}
     </main>
   );

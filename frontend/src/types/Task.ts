@@ -1,7 +1,7 @@
 export type Task = {
   id: string;
   title: string | null;
-  plantName: string;
+  plantName?: string;
   dueDate: string;
   isCompleted: number;
   category: string | null;

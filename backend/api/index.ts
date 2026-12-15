@@ -8,21 +8,16 @@
  */
 import { timingSafeEqual } from "node:crypto";
 import { Hono, type MiddlewareHandler, type Context, type Next } from "hono";
-import { eq, sql } from "drizzle-orm";
-import { drizzle } from "drizzle-orm/node-postgres";
-import { Pool } from "pg";
+import { sql } from "drizzle-orm";
 import { parseEnv } from "@neon/env";
-import { attachDatabasePool } from "@neon/functions";
 import config from "../neon";
-import { contacts, tasks } from "../db/schema";
+import { contacts } from "../db/schema";
+import { outageRoutes } from "./outages";
+import { db } from "../db";
+import tasks from "./tasks";
 
 const env = parseEnv(config, "api");
 
-// One pool per isolate, reused across requests
-const pool = new Pool({ connectionString: env.postgres.databaseUrl, max: 5 });
-attachDatabasePool(pool);
-
-const db = drizzle(pool);
 const app = new Hono();
 
 // The function URL is public, so every data route checks a shared API key
@@ -40,7 +35,7 @@ async function requireApiKey(ctx: Context, next: Next) {
             provided.byteLength === expectedKey.byteLength &&
             timingSafeEqual(provided, expectedKey)
         ) {
-            return await next();
+            return next();
         }
     }
     return ctx.json({ error: "Unauthorized" }, 401);
@@ -86,24 +81,15 @@ app.post("/contacts", async (ctx) => {
     return ctx.json(row, 201);
 });
 
-app.use("/tasks", requireApiKey);
-app.use("/tasks/*", requireApiKey);
+// Outage endpoints
+app.use("/outages", requireApiKey);
+app.use("/outages/*", requireApiKey);
+app.use("/units", requireApiKey);
+app.use("/units/*", requireApiKey);
+app.route("/", outageRoutes(db));
 
-app.patch("/tasks/:id", async (ctx) => {
-    const id = ctx.req.param("id");
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)) {
-        return ctx.json({ error: "task id must be a valid UUID" }, 400);
-    }
-
-    const [task] = await db
-        .update(tasks)
-        .set({ isCompleted: 1 })
-        .where(eq(tasks.id, id))
-        .returning();
-
-    if (!task) return ctx.json({ error: "task not found" }, 404);
-    return ctx.json(task);
-});
+// Task endpoints
+app.route("/", tasks);
 
 app.notFound((ctx) => ctx.json({ error: "Not found" }, 404));
 app.onError((err, ctx) => {

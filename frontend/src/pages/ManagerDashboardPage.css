@@ -26,6 +26,18 @@
   margin-bottom: 12px;
 }
 
+.task-list-header,
+.task-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.task-list-header h2 {
+  margin-bottom: 0;
+}
+
 .task-list label {
   display: flex;
   align-items: center;
@@ -88,6 +100,46 @@
 .task-details dd {
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+.task-form-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.task-creation-form {
+  display: grid;
+  gap: 16px;
+  width: min(480px, 100%);
+  padding: 24px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.task-creation-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-h);
+}
+
+.task-creation-form input,
+.task-creation-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+}
+
+.task-creation-form textarea {
+  min-height: 90px;
+  resize: vertical;
 }
 
 @media (max-width: 900px) {
