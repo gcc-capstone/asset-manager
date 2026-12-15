@@ -1,4 +1,4 @@
-// Test helper for the outagetasks job on a Neon branch (default: Task/Outage).
+// Test helper for the outagetasks job on a Neon test branch (default: outage-test, a copy of production).
 //
 //   npm run test:outages -- seed            insert fresh DUMMY outages (seed.sql)
 //   npm run test:outages -- run [date]      run the deployed job now (POST /run); optional YYYY-MM-DD to simulate a day
@@ -13,7 +13,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import pg from "pg"
 
-const BRANCH = process.env.OUTAGE_TEST_BRANCH ?? "Task/Outage"
+const BRANCH = process.env.OUTAGE_TEST_BRANCH ?? "outage-test"
 const here = dirname(fileURLToPath(import.meta.url))
 const [command, arg] = process.argv.slice(2)
 
@@ -52,6 +52,10 @@ const commands = {
     run: () => runJob(arg),
 }
 
+if (BRANCH === "production") {
+    console.error("Refusing to run test commands against production. Use a test branch (OUTAGE_TEST_BRANCH).")
+    process.exit(1)
+}
 if (!commands[command]) {
     console.error("usage: npm run test:outages -- <seed|run [YYYY-MM-DD]|check|reset>")
     process.exit(1)

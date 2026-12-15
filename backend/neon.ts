@@ -35,11 +35,13 @@ export default defineConfig({
     },
     // Midnight US Eastern: 04:00 UTC in summer (EDT), 05:00 UTC in winter (EST).
     // The job runs at both and only acts on the one that is local midnight.
+    // Runs on production. `enabled: true` makes every deploy switch it on, so new branches get it too once deployed.
     "outage-tasks-midnight": {
       type: "schedule",
       function: "outagetasks",
       cron: "0 4,5 * * *",
       functionPath: "/",
+      enabled: true,
     },
   },
 
