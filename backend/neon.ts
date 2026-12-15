@@ -11,10 +11,6 @@ export default defineConfig({
         API_KEY: { value: process.env.API_KEY, required: true },
       },
     },
-    cron: {
-      name: "Hello Cron",
-      source: "./cron/index.ts",
-    },
     outagetasks: {
       name: "Outage task job",
       source: "./cron/outage-tasks.ts",
@@ -27,12 +23,6 @@ export default defineConfig({
 
   // Function triggers: Neon POSTs to the function on each schedule (cron is UTC)
   triggers: {
-    "every-hour": { // A dummy cron function
-      type: "schedule",
-      function: "cron",
-      cron: "0 * * * *",
-      functionPath: "/",
-    },
     // Midnight US Eastern: 04:00 UTC in summer (EDT), 05:00 UTC in winter (EST).
     // The job runs at both and only acts on the one that is local midnight.
     // Runs on production. `enabled: true` makes every deploy switch it on, so new branches get it too once deployed.
