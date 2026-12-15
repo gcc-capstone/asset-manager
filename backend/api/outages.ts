@@ -146,8 +146,8 @@ export function outageRoutes(db: Db) {
         if (!result.ok) return ctx.json({ error: "Invalid outage", fields: result.fields }, 400)
         const input = result.value
 
-        // Checks the unit exists and every tag is on that unit
-        const [unit] = await db.select({ id: units.id }).from(units).where(eq(units.id, input.unitId))
+        // Checks the unit exists and every tag is on that unit. The unit also gives the outage its plant.
+        const [unit] = await db.select({ id: units.id, plantId: units.plantId }).from(units).where(eq(units.id, input.unitId))
         if (!unit) return ctx.json({ error: "Invalid outage", fields: { unitId: ["That unit does not exist"] } }, 400)
 
         const found = await db.select({ id: tags.id }).from(tags)
@@ -163,6 +163,10 @@ export function outageRoutes(db: Db) {
             const [created] = await tx.insert(outages).values({
                 unitId: input.unitId, startDate: input.startDate, endDate: input.endDate,
                 type: input.type, description: input.description, flag: input.flag,
+                // plant_id comes from the unit (not the request), so it always matches the unit's plant
+                plantId: unit.plantId,
+                // No "Prepare for outage" task yet; the nightly outagetasks job creates it and sets this to true
+                isTaskCreated: false,
             }).returning({ id: outages.id })
             await tx.insert(outageTags).values(input.tagIds.map(tagId => ({ outageId: created.id, tagId })))
 
