@@ -21,17 +21,21 @@ export default function ManagerDashboardPage() {
         return response.json();
       })
       .then(setTasks)
-      //checks if the fetch from the db succeded. If you need to do debugging 
-      //    use .catch((requestError: Error) => setError(requestError.message)); instead becasue 
-      //    it gives a more helpful error message.
       .catch(() => setError("Failed to load task data"));
   }, []);
 
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
-  const completeTask = (taskId: string) => {
-    setTasks((currentTasks) => currentTasks.map((task) => (
-      task.id === taskId ? { ...task, isCompleted: 1 } : task
-    )));
+  const completeTask = async (taskId: string) => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${import.meta.env.VITE_API_KEY}` },
+      });
+      if (!response.ok) throw new Error();
+      window.location.reload();
+    } catch {
+      setError("Failed to complete task");
+    }
   };
   const today = new Date().toISOString().slice(0, 10);
   const visibleTasks = tasks
