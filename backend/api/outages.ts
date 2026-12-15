@@ -137,6 +137,43 @@ export function outageRoutes(db: Db) {
         return outage ? ctx.json(outage) : ctx.json({ error: "Not found" }, 404)
     })
 
+        // create outages
+    app.post("/outages", async (ctx) => {
+        const body = await ctx.req.json().catch(() => undefined)
+        if (body === undefined) return ctx.json({ error: "Body must be JSON" }, 400)
+
+        const result = validateCreateOutage(body)
+        if (!result.ok) return ctx.json({ error: "Invalid outage", fields: result.fields }, 400)
+        const input = result.value
+
+        // Checks the unit exists and every tag is on that unit
+        const [unit] = await db.select({ id: units.id }).from(units).where(eq(units.id, input.unitId))
+        if (!unit) return ctx.json({ error: "Invalid outage", fields: { unitId: ["That unit does not exist"] } }, 400)
+
+        const found = await db.select({ id: tags.id }).from(tags)
+            .where(and(eq(tags.unitId, input.unitId), inArray(tags.id, input.tagIds)))
+        const onUnit = new Set(found.map(t => t.id))
+        const notOnUnit = input.tagIds.filter(id => !onUnit.has(id))
+        if (notOnUnit.length) {
+            return ctx.json({ error: "Invalid outage", fields: { tagIds: [`These tags are not on this unit: ${notOnUnit.join(", ")}`] } }, 400)
+        }
+
+        // Outage and its tags are saved together: if anything fails, nothing is saved
+        const outageId = await db.transaction(async (tx) => {
+            const [created] = await tx.insert(outages).values({
+                unitId: input.unitId, startDate: input.startDate, endDate: input.endDate,
+                type: input.type, description: input.description, flag: input.flag,
+            }).returning({ id: outages.id })
+            await tx.insert(outageTags).values(input.tagIds.map(tagId => ({ outageId: created.id, tagId })))
+
+
+            return created.id
+        })
+
+        const [outage] = await findOutages(db, { id: outageId })
+        return ctx.json(outage, 201)
+    })
+
     app.get("/units", async (ctx) => ctx.json(await db
         .select({ id: units.id, name: units.name, plantId: plants.id, plantName: plants.name })
         .from(units).innerJoin(plants, eq(plants.id, units.plantId))
