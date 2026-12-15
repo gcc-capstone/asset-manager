@@ -17,6 +17,9 @@
   "scripts": {
     "db:push": "node --env-file-if-exists=.env --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs push --strict",
     "db:generate": "node --env-file-if-exists=.env --env-file-if-exists=.env.local node_modules/drizzle-kit/bin.cjs generate",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test:outages": "node --env-file-if-exists=.env --env-file-if-exists=.env.local --no-warnings cron/test/outage-tasks.mjs",
+    "db:push:task-outage": "node node_modules/drizzle-kit/bin.cjs push --strict --config drizzle.task-outage.config.ts",
+    "db:generate:task-outage": "node node_modules/drizzle-kit/bin.cjs generate --config drizzle.task-outage.config.ts"
   }
 }
