@@ -10,6 +10,7 @@
  *
  */
 import { Hono } from "hono"
+import { waitUntil } from "@neon/functions"
 import { and, asc, eq, inArray, type SQL } from "drizzle-orm"
 import type { NodePgDatabase } from "drizzle-orm/node-postgres"
 import { outageTags, outageTypes, outages, plants, tags, units } from "../db/schema"
@@ -116,7 +117,11 @@ async function findOutages(db: Db, filter: { id?: string, unitId?: string, tagId
     return rows.map(r => ({ ...r, tags: byOutage.get(r.id) ?? [] }))
 }
 
-export function outageRoutes(db: Db) {
+/**
+ * @param afterCreate called after an outage is saved (e.g. to start the outage task job). It runs with
+ *   waitUntil, after the response is sent, so it never slows down or fails the request.
+ */
+export function outageRoutes(db: Db, options: { afterCreate?: () => Promise<void> } = {}) {
     const app = new Hono()
 
         // list, filtered by unit and/or tag
@@ -173,6 +178,10 @@ export function outageRoutes(db: Db) {
 
             return created.id
         })
+
+        // Start the outage task job now, so the new outage gets its "Prepare for outage" task
+        // without waiting for midnight. It finishes in the background after this response.
+        if (options.afterCreate) waitUntil(options.afterCreate())
 
         const [outage] = await findOutages(db, { id: outageId })
         return ctx.json(outage, 201)

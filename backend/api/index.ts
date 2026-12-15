@@ -13,6 +13,7 @@ import { parseEnv } from "@neon/env";
 import config from "../neon";
 import { contacts } from "../db/schema";
 import { outageRoutes } from "./outages";
+import { runOutageTaskJob } from "./outage-task-job";
 import { db } from "../db";
 import tasks from "./tasks";
 
@@ -86,7 +87,8 @@ app.use("/outages", requireApiKey);
 app.use("/outages/*", requireApiKey);
 app.use("/units", requireApiKey);
 app.use("/units/*", requireApiKey);
-app.route("/", outageRoutes(db));
+// Each new outage starts the outage task job right away (see outage-task-job.ts)
+app.route("/", outageRoutes(db, { afterCreate: () => runOutageTaskJob(env.function.API_KEY) }));
 
 // Task endpoints
 app.route("/", tasks);
