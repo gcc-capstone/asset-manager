@@ -7,9 +7,7 @@ import "./ManagerDashboardPage.css";
 
 type TaskFilter = "all" | "active" | "completed" | "overdue";
 
-const loadTasks = () => fetch(`${import.meta.env.VITE_API_URL}/tasks`, {
-  headers: { Authorization: `Bearer ${import.meta.env.VITE_API_KEY}` },
-})
+const loadTasks = () => fetch("/api/tasks")
   .then((response) => {
     if (!response.ok) throw new Error();
     return response.json() as Promise<Task[]>;
@@ -31,10 +29,7 @@ export default function ManagerDashboardPage() {
   const selectedTask = tasks.find((task) => task.id === selectedTaskId);
   const completeTask = async (taskId: string) => {
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_URL}/tasks/${taskId}`, {
-        method: "PATCH",
-        headers: { Authorization: `Bearer ${import.meta.env.VITE_API_KEY}` },
-      });
+      const response = await fetch(`/api/tasks/${taskId}`, { method: "PATCH" });
       if (!response.ok) throw new Error();
       window.location.reload();
     } catch {
@@ -101,16 +96,14 @@ export default function ManagerDashboardPage() {
           onClose={() => setShowTaskForm(false)}
           onCreate={async (task) => {
             try {
-              const response = await fetch(`${import.meta.env.VITE_API_URL}/tasks`, {
+              const response = await fetch("/api/tasks", {
                 method: "POST",
-                headers: {
-                  Authorization: `Bearer ${import.meta.env.VITE_API_KEY}`,
-                  "Content-Type": "application/json",
-                },
+                headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(task),
               });
               if (!response.ok) throw new Error();
               setTasks(await loadTasks());
+              setError("");
               setShowTaskForm(false);
             } catch {
               setError("Failed to create task");
