@@ -1,0 +1,149 @@
+.manager-dashboard {
+  padding: 24px;
+  text-align: left;
+}
+
+.manager-dashboard h1 {
+  text-align: center;
+}
+
+.manager-dashboard-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(420px, 1.4fr);
+  gap: 32px;
+}
+
+.task-list,
+.task-calendar {
+  min-width: 0;
+}
+
+.task-list ul {
+  padding-left: 24px;
+}
+
+.task-list li {
+  margin-bottom: 12px;
+}
+
+.task-list-header,
+.task-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.task-list-header h2 {
+  margin-bottom: 0;
+}
+
+.task-list label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0;
+}
+
+.task-list select {
+  padding: 6px;
+  font: inherit;
+}
+
+.task-list .task-link {
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.task-list .task-link:hover {
+  color: var(--accent);
+}
+
+.task-list li > button:not(.task-link) {
+  margin-left: 12px;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+
+.task-calendar {
+  min-height: 500px;
+}
+
+.completed-task {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+
+.task-details {
+  max-width: 720px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.task-details dl {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 12px 24px;
+  margin-top: 24px;
+}
+
+.task-details dt {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.task-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.task-form-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.task-creation-form {
+  display: grid;
+  gap: 16px;
+  width: min(480px, 100%);
+  padding: 24px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+
+.task-creation-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-h);
+}
+
+.task-creation-form input,
+.task-creation-form textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+}
+
+.task-creation-form textarea {
+  min-height: 90px;
+  resize: vertical;
+}
+
+@media (max-width: 900px) {
+  .manager-dashboard-content {
+    grid-template-columns: 1fr;
+  }
+}
