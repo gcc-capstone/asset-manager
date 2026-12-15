@@ -3,7 +3,7 @@
  * See README.md for commands to update/reset the database.
  */
 
-import { check, date, foreignKey, index, pgSchema, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid }
+import { boolean, check, date, foreignKey, index, pgSchema, primaryKey, smallint, text, timestamp, unique, uniqueIndex, uuid }
     from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
@@ -140,9 +140,14 @@ export const outages = dev.table(
         description: text("description").notNull(),
         flag: text("flag"),
         createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+        // Set to true by the outagetasks job (cron/outage-tasks.ts) once it has created the outage's "Prepare for outage" task
+        isTaskCreated: boolean("is_task_created").notNull().default(false),
+        // The plant of the outage's unit. POST /outages (api/outages.ts) copies it from units.plant_id.
+        plantId: uuid("plant_id").notNull(),
     },
     (t) => [
         foreignKey({ name: "outages_unit_id_fkey", columns: [t.unitId], foreignColumns: [units.id] }),
+        foreignKey({ name: "outages_plant_id_fkey", columns: [t.plantId], foreignColumns: [plants.id] }),
         check("outages_dates_check", sql`${t.endDate} >= ${t.startDate}`),
         check("outages_type_check", sql`${t.type} in ('Major', 'Minor')`),
         index("outages_unit_id_start_date_idx").on(t.unitId, t.startDate),
@@ -157,7 +162,8 @@ export const outageTags = dev.table(
         tagId: uuid("tag_id").notNull(),
     },
     (t) => [
-        primaryKey({ name: "outage_tags_pkey", columns: [t.outageId, t.tagId] }),
+        // Column order matches the live database (tag_id, outage_id); changing it makes db:push try to drop and re-add the key
+        primaryKey({ name: "outage_tags_pkey", columns: [t.tagId, t.outageId] }),
         foreignKey({ name: "outage_tags_outage_id_fkey", columns: [t.outageId], foreignColumns: [outages.id] }).onDelete("cascade"),
         foreignKey({ name: "outage_tags_tag_id_fkey", columns: [t.tagId], foreignColumns: [tags.id] }),
         index("outage_tags_tag_id_idx").on(t.tagId),

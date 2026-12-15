@@ -2,11 +2,14 @@
  * Outage tasks: the `outagetasks` Neon Function, run daily at midnight US Eastern time by the
  * `outage-tasks-midnight` schedule trigger in neon.ts.
  *
- * For every outage in main.outage that
+ * For every outage in dev.outages that
  *   - has is_task_created = false,
  *   - and starts after today (Eastern date) and no more than one year from today,
- * it creates a "Prepare for outage" task due 7 days before the outage starts and sets is_task_created = true.
+ * it creates a "Prepare for outage" task in dev.tasks, due 7 days before the outage starts, and sets is_task_created = true.
  * Both happen in one transaction, so an outage is never marked without its task (or vice versa).
+ * The tables are defined in db/schema.ts.
+ *
+ * It runs on production: the trigger is declared with `enabled: true` in neon.ts.
  *
  * Cron runs in UTC, so the trigger fires at 04:00 and 05:00 UTC and the job only acts on the run that is
  * midnight in America/New_York (04:00 UTC in summer, 05:00 UTC in winter).
@@ -52,32 +55,33 @@ async function createOutageTasks(today: string): Promise<{ taskId: string, outag
         await client.query("BEGIN")
 
         /*
-         For every outage in main.outage that
+         For every outage in dev.outages that
           has is_task_created = false,
           and starts after today (Eastern date) and no more than one year from today,
           it creates a "Prepare for outage" task due 7 days before the outage starts and sets is_task_created = true.
          Both happen in one transaction, so an outage is never marked without its task (or vice versa).
+         New tasks are open (is_completed = 0).
         */
         const { rows } = await client.query<{ task_id: string, outage_id: string }>(
             `WITH due AS (
-                 SELECT outage_id
-                 FROM main.outage
+                 SELECT id
+                 FROM dev.outages
                  WHERE NOT is_task_created
                    AND start_date > $1::date
                    AND start_date <= ($1::date + interval '1 year')::date
                  FOR UPDATE
              ),
              marked AS (
-                 UPDATE main.outage o
-                 SET is_task_created = true, updated_at = now()
+                 UPDATE dev.outages o
+                 SET is_task_created = true
                  FROM due
-                 WHERE o.outage_id = due.outage_id
-                 RETURNING o.outage_id, o.plant_id, o.start_date
+                 WHERE o.id = due.id
+                 RETURNING o.id, o.start_date
              )
-             INSERT INTO main.task (plant_id, outage_id, title, due_date)
-             SELECT plant_id, outage_id, $2, start_date - $3::int
+             INSERT INTO dev.tasks (outage_id, title, is_completed, due_date)
+             SELECT id, $2, 0, start_date - $3::int
              FROM marked
-             RETURNING task_id, outage_id`,
+             RETURNING id AS task_id, outage_id`,
             [today, TASK_TITLE, DAYS_BEFORE_OUTAGE],
         )
 
@@ -100,10 +104,14 @@ async function createOutageTasks(today: string): Promise<{ taskId: string, outag
 
 /** Runs the job for one Eastern calendar date and builds the response. Shared by scheduled and manual runs. */
 async function runForDate(today: string, source: "schedule" | "manual"): Promise<Response> {
-    // The tables only exist on branches that have them (e.g. Task/Outage); do nothing elsewhere
-    const { rows } = await pool.query<{ exists: boolean }>(`SELECT to_regclass('main.outage') IS NOT NULL AND to_regclass('main.task') IS NOT NULL AS exists`)
+    // Only branches whose schema is up to date with db/schema.ts have dev.outages.is_task_created; do nothing elsewhere
+    const { rows } = await pool.query<{ exists: boolean }>(
+        `SELECT to_regclass('dev.tasks') IS NOT NULL
+            AND EXISTS (SELECT 1 FROM information_schema.columns
+                        WHERE table_schema = 'dev' AND table_name = 'outages' AND column_name = 'is_task_created') AS exists`,
+    )
     if (!rows[0].exists) {
-        console.log("outagetasks: main.outage / main.task not found on this branch; skipping")
+        console.log("outagetasks: dev.outages.is_task_created / dev.tasks not found on this branch; skipping")
         return Response.json({ ok: true, skipped: "tables not found" })
     }
 
