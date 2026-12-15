@@ -15,14 +15,6 @@ export default defineConfig({
       name: "Hello Cron",
       source: "./cron/index.ts",
     },
-    outagetasks: {
-      name: "Outage task job",
-      source: "./cron/outage-tasks.ts",
-      env: {
-        // Same key as the api function; required for manual test runs (POST /run)
-        API_KEY: { value: process.env.API_KEY, required: true },
-      },
-    },
   },
 
   // Function triggers: Neon POSTs to the function on each schedule (cron is UTC)
@@ -31,14 +23,6 @@ export default defineConfig({
       type: "schedule",
       function: "cron",
       cron: "0 * * * *",
-      functionPath: "/",
-    },
-    // Midnight US Eastern: 04:00 UTC in summer (EDT), 05:00 UTC in winter (EST).
-    // The job runs at both and only acts on the one that is local midnight.
-    "outage-tasks-midnight": {
-      type: "schedule",
-      function: "outagetasks",
-      cron: "0 4,5 * * *",
       functionPath: "/",
     },
   },

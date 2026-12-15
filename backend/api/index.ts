@@ -9,15 +9,20 @@
 import { timingSafeEqual } from "node:crypto";
 import { Hono, type MiddlewareHandler, type Context, type Next } from "hono";
 import { sql } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
 import { parseEnv } from "@neon/env";
+import { attachDatabasePool } from "@neon/functions";
 import config from "../neon";
 import { contacts } from "../db/schema";
-import { outageRoutes } from "./outages";
-import { db } from "../db";
-import tasks from "./tasks";
 
 const env = parseEnv(config, "api");
 
+// One pool per isolate, reused across requests
+const pool = new Pool({ connectionString: env.postgres.databaseUrl, max: 5 });
+attachDatabasePool(pool);
+
+const db = drizzle(pool);
 const app = new Hono();
 
 // The function URL is public, so every data route checks a shared API key
@@ -35,7 +40,7 @@ async function requireApiKey(ctx: Context, next: Next) {
             provided.byteLength === expectedKey.byteLength &&
             timingSafeEqual(provided, expectedKey)
         ) {
-            return next();
+            await next();
         }
     }
     return ctx.json({ error: "Unauthorized" }, 401);
@@ -80,16 +85,6 @@ app.post("/contacts", async (ctx) => {
         .returning();
     return ctx.json(row, 201);
 });
-
-// Outage endpoints
-app.use("/outages", requireApiKey);
-app.use("/outages/*", requireApiKey);
-app.use("/units", requireApiKey);
-app.use("/units/*", requireApiKey);
-app.route("/", outageRoutes(db));
-
-// Task endpoints
-app.route("/", tasks);
 
 app.notFound((ctx) => ctx.json({ error: "Not found" }, 404));
 app.onError((err, ctx) => {
