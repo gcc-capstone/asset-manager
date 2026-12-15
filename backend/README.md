@@ -8,7 +8,7 @@ The asset manager backend is serverless. Data is stored with Neon/PostgresSQL, a
 backend/
   api/index.ts          The `api` Neon Function (routes, auth check)
   cron/outage-tasks.ts  The `outagetasks` Neon Function (nightly outage task job)
-  cron/test/            Commands to run the outage task job by hand and check its results on production
+  cron/test/            Dummy data and a helper for testing the outage task job
   db/schema.ts          Source of truth for the database tables (`dev` schema)
   drizzle/              SQL generated from db/schema.ts (for review / history)
   neon.ts               Neon config: which functions exist and their environment variables
@@ -80,22 +80,43 @@ New outages get `is_task_created = false` and their unit's `plant_id` when they 
     ```
     To stop it for good, set `enabled: false` in `neon.ts` and deploy.
 
-### Running and checking the outage task job
+### Testing the outage task job
 
-Both commands use production (the settings in `.env.local`).
+Test on a separate Neon branch, never on production: `run` runs the real job, and `seed` adds dummy rows. The commands use a branch called `outage-test` (set `OUTAGE_TEST_BRANCH` to use another) and refuse to run against `production`.
 
-* **RUN** (run the job now instead of waiting for midnight):
+* **Create the test branch** (a copy of production's data) and deploy the functions to it:
+    ```bash
+    npx neon@latest branches create --name outage-test --parent production
+    npx neon@latest deploy --branch outage-test --no-env-pull --env .env.local
+    ```
+    `--no-env-pull` keeps `.env.local` pointing at production. When you're done: `npx neon@latest branches delete outage-test`.
+
+Dummy outages have descriptions starting with `DUMMY` and belong to a `DUMMY unit` (with its own dummy plant, company and contact); `seed`, `check` and `reset` never touch real rows. Because the branch is a copy of production, `run` also creates tasks for the copied real outages that are due (only on the branch).
+
+* **SEED** (delete old dummy rows and insert 7 fresh ones covering each rule):
+    ```bash
+    npm run test:outages -- seed
+    ```
+
+* **RUN** (run the deployed job now, ignoring the midnight check):
     ```bash
     npm run test:outages -- run
     npm run test:outages -- run 2027-01-15   # pretend today is another date
     ```
-    Calls `POST /run` on the `outagetasks` function with `Authorization: Bearer <API_KEY>`, skipping the midnight check. **This makes real changes**: it creates the tasks that are due, exactly like the nightly run. Running it again never creates a second task for the same outage (the response then lists `"created": []`).
+    This calls `POST /run` on the function with `Authorization: Bearer <API_KEY>` from `.env.local`.
 
-* **CHECK** (list every outage, whether the job has handled it, and its "Prepare for outage" task):
+* **CHECK** (show each dummy outage and how many tasks point to it):
     ```bash
     npm run test:outages -- check
     ```
-    Read-only: the query runs in a read-only transaction. An outage should have `is_task_created = true` and exactly 1 prep task once the job has run on a day when it starts after today and within a year. The query is in `cron/test/check.sql`, which you can also paste into the Neon SQL editor.
+    Right after `seed`, only #7 has a task (it simulates an outage an earlier run already handled). After a run, #1–#3 and #7 should each have exactly 1 task, and the rest 0. Running the job again must not change this. `is_task_created` should be `true` exactly when `tasks` is 1.
+
+* **RESET** (delete all dummy rows, their tasks, and the dummy unit/plant/company/contact):
+    ```bash
+    npm run test:outages -- reset
+    ```
+
+The SQL behind these commands is in `cron/test/` (`seed.sql`, `check.sql`, `reset.sql`). You can also paste it into the Neon SQL editor after switching it to the `outage-test` branch.
 
 ## Database Commands
 
